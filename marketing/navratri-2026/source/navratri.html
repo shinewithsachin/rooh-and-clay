@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rooh &amp; Clay Navratri</title>
+<style>
+@font-face { font-family: 'Fraunces'; src: url(fonts/Fraunces-SemiBold.ttf); font-weight: 600; }
+@font-face { font-family: 'Manrope'; src: url(fonts/Manrope-Regular.ttf); font-weight: 400; }
+@font-face { font-family: 'Manrope'; src: url(fonts/Manrope-Bold.ttf); font-weight: 700; }
+@font-face { font-family: 'Tiro'; src: url(fonts/TiroDevanagariHindi-Regular.ttf); }
+
+:root {
+  --terracotta: #B5532F; --ink: #2B211B; --cream: #F6F0E7; --sage: #7D8C70; --haldi: #E2A93B;
+  --marigold: #E9822A;
+}
+html, body { margin: 0; padding: 0; background: #140d0a; }
+#stage { position: relative; overflow: hidden; background:
+  radial-gradient(120% 80% at 50% 40%, #2a1a12 0%, #1a110c 55%, #110b08 100%); }
+#zoom { position: absolute; inset: 0; transform-origin: 50% 40%; }
+.abs { position: absolute; }
+.center { left: 0; right: 0; text-align: center; }
+
+#bgGlow { border-radius: 50%; background: radial-gradient(circle,
+  rgba(226,169,59,.42) 0%, rgba(181,83,47,.30) 22%, rgba(181,83,47,.10) 42%, rgba(20,13,10,0) 62%); }
+#mandala { opacity: 0; -webkit-mask-image: linear-gradient(to bottom, #000 46%, transparent 69%); mask-image: linear-gradient(to bottom, #000 46%, transparent 69%); }
+#mandala g.spin { transform-box: view-box; transform-origin: 0px 0px; animation: spin 120s linear infinite; }
+
+.eyebrow { font: 700 var(--eyebrow-size)/1 'Manrope'; letter-spacing: .38em; color: var(--haldi); padding-left: .38em; }
+.hindi { font-family: 'Tiro'; font-size: var(--hindi-size); line-height: 1.1; color: var(--cream); }
+.line { font: 600 var(--line-size)/1.15 'Fraunces'; color: var(--cream); letter-spacing: -.01em; }
+.line .gold { color: var(--haldi); }
+.line span { display: inline-block; }
+.body { font: 400 var(--body-size)/1.5 'Manrope'; color: rgba(246,240,231,.78); margin: 0 auto; }
+.rule { height: 2px; background: linear-gradient(90deg, rgba(226,169,59,0), rgba(226,169,59,.7), rgba(226,169,59,0)); }
+
+#diyas { display: flex; justify-content: center; }
+.ember { position: absolute; border-radius: 50%; background: radial-gradient(circle, #FFE3A3 0%, #E2A93B 45%, rgba(226,169,59,0) 70%); }
+
+/* --- keyframes --------------------------------------------------------- */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(40px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes ignite {
+  0% { transform: scale(0, 0); opacity: 0; }
+  35% { opacity: 1; }
+  65% { transform: scale(1.12, 1.18); }
+  100% { transform: scale(1, 1); opacity: 1; }
+}
+@keyframes flicker {
+  0% { transform: scale(1, 1) skewX(0deg); }
+  20% { transform: scale(.97, 1.05) skewX(1.5deg); }
+  45% { transform: scale(1.02, .96) skewX(-1deg); }
+  70% { transform: scale(.98, 1.04) skewX(1deg); }
+  100% { transform: scale(1, 1) skewX(0deg); }
+}
+@keyframes glowPulse { 0%,100% { opacity: .85; } 50% { opacity: 1; } }
+@keyframes drop {
+  0% { transform: translateY(-110%); }
+  60% { transform: translateY(4%); }
+  80% { transform: translateY(-1.5%); }
+  100% { transform: translateY(0); }
+}
+@keyframes sway { 0%,100% { transform: rotate(2.2deg); } 50% { transform: rotate(-2.2deg); } }
+@keyframes ember {
+  0% { opacity: 0; transform: translate(0, 0) scale(1); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); }
+}
+@keyframes slowZoom { from { transform: scale(1); } to { transform: scale(1.04); } }
+
+.anim { animation-fill-mode: both; animation-timing-function: cubic-bezier(.2,.7,.2,1); }
+svg .flameGroup { transform-box: fill-box; transform-origin: 50% 100%; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="zoom">
+    <div id="bgGlow" class="abs anim"></div>
+    <svg id="mandala" class="abs anim"></svg>
+    <div id="embers" class="abs" style="inset:0"></div>
+    <svg id="mark" class="abs anim" viewBox="0 0 112 132">
+      <defs>
+        <radialGradient id="innerGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#FFD98A" stop-opacity=".75"/>
+          <stop offset=".5" stop-color="#E2A93B" stop-opacity=".25"/>
+          <stop offset="1" stop-color="#E2A93B" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <g transform="translate(6 6)">
+        <path d="M8 120V50a42 42 0 0 1 84 0v70z" fill="#B5532F"/>
+        <circle id="archGlow" class="anim" cx="50" cy="52" r="34" fill="url(#innerGlow)"/>
+        <g id="ignite" class="flameGroup anim">
+          <g id="flicker" class="flameGroup">
+            <path d="M50 26c9.5 13.5 15 23.5 15 33.5a15 15 0 0 1-30 0C35 49.5 40.5 39.5 50 26z" fill="#F6F0E7"/>
+            <path d="M50 50.5c3.6 5 5.6 8.6 5.6 12a5.6 5.6 0 0 1-11.2 0c0-3.4 2-7 5.6-12z" fill="#B5532F"/>
+          </g>
+        </g>
+        <path d="M22 84h56c-1.6 14.5-13.2 23-28 23s-26.4-8.5-28-23z" fill="#F6F0E7"/>
+        <rect x="44" y="77" width="12" height="3.6" rx="1.8" fill="#F6F0E7"/>
+      </g>
+    </svg>
+    <div id="eyebrow" class="abs center eyebrow anim">DAY 1 OF 9</div>
+    <div id="hindi" class="abs center hindi anim">शुभ नवरात्रि</div>
+    <div id="line" class="abs center line"><span id="l1" class="anim">Nine nights.</span> <span id="l2" class="gold anim">One flame.</span></div>
+    <div id="rule" class="abs rule anim"></div>
+    <div id="body" class="abs center body anim">May the jyot you light today keep your home glowing through all nine nights.</div>
+    <div id="diyas" class="abs center"></div>
+    <img id="logo" class="abs anim" src="rooh-and-clay-logo-reverse.svg" alt="">
+  </div>
+  <svg id="toran" class="abs anim" style="left:0; top:0" viewBox="0 0 1080 300"></svg>
+</div>
+
+<script>
+const FORMAT = new URLSearchParams(location.search).get('format') || 'reel';
+const NS = 'http://www.w3.org/2000/svg';
+
+// Layout per format (px). The reel keeps text inside Instagram's safe area (clear of the bottom caption and right-side buttons).
+const LAYOUTS = {
+  reel: { w: 1080, h: 1920, toranScale: 1, archTop: 392, archW: 330, eyebrowY: 832, eyebrowSize: 26,
+          hindiY: 884, hindiSize: 124, lineY: 1060, lineSize: 64, ruleY: 1162, bodyY: 1196, bodySize: 31, bodyW: 760,
+          diyasY: 1336, diyaW: 58, diyaGap: 26, logoY: 1500, logoW: 330, zoom: true },
+  post: { w: 1080, h: 1350, toranScale: .82, archTop: 262, archW: 250, eyebrowY: 594, eyebrowSize: 23,
+          hindiY: 636, hindiSize: 108, lineY: 790, lineSize: 56, ruleY: 880, bodyY: 906, bodySize: 27, bodyW: 700,
+          diyasY: 1030, diyaW: 50, diyaGap: 24, logoY: 1182, logoW: 290, zoom: false },
+};
+const L = LAYOUTS[FORMAT];
+
+// Timeline (seconds): [element, keyframes, start, duration, extra]
+const T = {
+  arch: [0.3, 1.0], ignite: [1.5, 0.75], archGlow: [1.6, 0.9], bgGlow: [1.6, 1.6], mandala: [2.0, 1.6],
+  toran: [2.4, 1.1], eyebrow: [3.5, 0.7], hindi: [3.9, 1.0], l1: [5.0, 0.7], l2: [5.6, 0.7], rule: [6.2, 0.8],
+  body: [6.5, 0.8], diyaBowls: [7.2, 0.5], diyaFirst: 7.8, diyaStep: 0.25, logo: [10.4, 0.9],
+};
+const TOTAL = 13;
+
+const $ = (id) => document.getElementById(id);
+const px = (v) => v + 'px';
+const anim = (el, name, [start, dur], easing = 'cubic-bezier(.2,.7,.2,1)') => {
+  el.style.animation = `${name} ${dur}s ${easing} ${start}s both`;
+};
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+// Deterministic randomness so every render is identical.
+let seed = 20261011;
+const rand = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+// ---- stage -------------------------------------------------------------
+const stage = $('stage');
+stage.style.width = px(L.w); stage.style.height = px(L.h);
+document.documentElement.style.setProperty('--eyebrow-size', px(L.eyebrowSize));
+document.documentElement.style.setProperty('--hindi-size', px(L.hindiSize));
+document.documentElement.style.setProperty('--line-size', px(L.lineSize));
+document.documentElement.style.setProperty('--body-size', px(L.bodySize));
+if (L.zoom) $('zoom').style.animation = `slowZoom ${TOTAL}s linear 0s both`;
+
+// ---- brand mark ----------------------------------------------------------
+const mark = $('mark');
+const archH = L.archW * 132 / 112;
+Object.assign(mark.style, { left: px((L.w - L.archW) / 2), top: px(L.archTop), width: px(L.archW), height: px(archH) });
+anim(mark, 'riseIn', T.arch);
+anim($('ignite'), 'ignite', T.ignite, 'ease-out');
+$('flicker').style.animation = `flicker 1.7s ease-in-out ${T.ignite[0] + T.ignite[1]}s infinite both`;
+$('archGlow').style.animation = `fadeIn ${T.archGlow[1]}s ease-out ${T.archGlow[0]}s both, glowPulse 1.7s ease-in-out ${T.archGlow[0] + T.archGlow[1]}s infinite`;
+
+// flame centre in stage coordinates (mark units: x 56, y ~58)
+const unit = L.archW / 112;
+const flameX = L.w / 2, flameY = L.archTop + 58 * unit;
+
+const glowSize = L.archW * 4.2;
+Object.assign($('bgGlow').style, { left: px(flameX - glowSize / 2), top: px(flameY - glowSize / 2), width: px(glowSize), height: px(glowSize) });
+$('bgGlow').style.animation = `fadeIn ${T.bgGlow[1]}s ease-out ${T.bgGlow[0]}s both`;
+
+// ---- mandala (nine-fold, one ring per night) ---------------------------------
+const mSize = L.archW * 3.1;
+const mandala = $('mandala');
+Object.assign(mandala.style, { left: px(flameX - mSize / 2), top: px(L.archTop + archH * 0.52 - mSize / 2), width: px(mSize), height: px(mSize) });
+mandala.setAttribute('viewBox', '-500 -500 1000 1000');
+const spin = el('g', { class: 'spin', fill: 'none', stroke: '#B5532F', 'stroke-width': 2.2 }, mandala);
+el('circle', { r: 470, 'stroke-opacity': .35 }, spin);
+el('circle', { r: 440, 'stroke-dasharray': '2 12', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-opacity': .5 }, spin);
+el('circle', { r: 300, 'stroke-opacity': .3 }, spin);
+for (let i = 0; i < 18; i++) {
+  const a = i * 20;
+  el('path', { d: 'M0 -300 C 48 -340 48 -400 0 -436 C -48 -400 -48 -340 0 -300 Z', transform: `rotate(${a})`, 'stroke-opacity': .42 }, spin);
+  el('circle', { cx: 0, cy: -455, r: 5, fill: '#E2A93B', 'fill-opacity': .35, stroke: 'none', transform: `rotate(${a + 10})` }, spin);
+}
+for (let i = 0; i < 9; i++) {
+  el('path', { d: 'M0 -230 C 40 -250 40 -285 0 -300 C -40 -285 -40 -250 0 -230 Z', transform: `rotate(${i * 40})`, fill: '#B5532F', 'fill-opacity': .12, 'stroke-opacity': .3 }, spin);
+}
+mandala.style.animation = `fadeIn ${T.mandala[1]}s ease-out ${T.mandala[0]}s both`;
+mandala.style.opacity = '';
+
+// ---- embers rising from the flame ---------------------------------------------
+const embers = $('embers');
+for (let i = 0; i < 26; i++) {
+  const e = document.createElement('div');
+  e.className = 'ember';
+  const s = 5 + rand() * 9;
+  const dur = 3.2 + rand() * 2.8;
+  Object.assign(e.style, { width: px(s), height: px(s), left: px(flameX - s / 2 + (rand() - .5) * L.archW * .35), top: px(flameY - L.archW * .2) });
+  e.style.setProperty('--dx', px((rand() - .5) * L.archW * 1.6));
+  e.style.setProperty('--dy', px(-(L.archW * 1.1 + rand() * L.archW * 1.2)));
+  e.style.animation = `ember ${dur}s ease-out ${2.0 + rand() * dur}s infinite both`;
+  embers.appendChild(e);
+}
+
+// ---- text ----------------------------------------------------------------------
+$('eyebrow').style.top = px(L.eyebrowY); anim($('eyebrow'), 'fadeUp', T.eyebrow);
+$('hindi').style.top = px(L.hindiY); anim($('hindi'), 'riseIn', T.hindi);
+$('line').style.top = px(L.lineY); anim($('l1'), 'fadeUp', T.l1); anim($('l2'), 'fadeUp', T.l2);
+Object.assign($('rule').style, { top: px(L.ruleY), left: px(L.w / 2 - 110), width: px(220) }); anim($('rule'), 'fadeIn', T.rule);
+Object.assign($('body').style, { top: px(L.bodyY), maxWidth: px(L.bodyW) }); anim($('body'), 'fadeUp', T.body);
+
+// ---- nine diyas, one per night ---------------------------------------------------
+const diyas = $('diyas');
+Object.assign(diyas.style, { top: px(L.diyasY), gap: px(L.diyaGap) });
+for (let i = 0; i < 9; i++) {
+  const svg = el('svg', { viewBox: '0 0 60 72', width: L.diyaW, height: L.diyaW * 72 / 60 });
+  svg.style.overflow = 'visible';
+  const defs = el('defs', {}, svg);
+  const g = el('radialGradient', { id: 'dg' + i }, defs);
+  el('stop', { offset: 0, 'stop-color': '#FFD98A', 'stop-opacity': .9 }, g);
+  el('stop', { offset: .45, 'stop-color': '#E2A93B', 'stop-opacity': .35 }, g);
+  el('stop', { offset: 1, 'stop-color': '#E2A93B', 'stop-opacity': 0 }, g);
+  const bowl = el('g', {}, svg);
+  el('path', { d: 'M4 44h52c-1.8 13-12.6 21-26 21S5.8 57 4 44z', fill: '#B5532F' }, bowl);
+  el('path', { d: 'M4 44h52', stroke: '#E39A72', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, bowl);
+  el('rect', { x: 25, y: 38.5, width: 10, height: 3.2, rx: 1.6, fill: '#F6F0E7' }, bowl);
+  bowl.style.animation = `fadeUp ${T.diyaBowls[1]}s cubic-bezier(.2,.7,.2,1) ${T.diyaBowls[0] + i * 0.04}s both`;
+  const lit = el('g', { class: 'flameGroup' }, svg);
+  el('circle', { cx: 30, cy: 22, r: 24, fill: `url(#dg${i})` }, lit);
+  const fl = el('g', { class: 'flameGroup' }, lit);
+  el('path', { d: 'M30 6c5.5 7.8 8.6 13.6 8.6 19.4a8.6 8.6 0 0 1-17.2 0C21.4 19.6 24.5 13.8 30 6z', fill: '#FBE7B8' }, fl);
+  el('path', { d: 'M30 20c2 2.8 3.1 4.8 3.1 6.7a3.1 3.1 0 0 1-6.2 0c0-1.9 1.1-3.9 3.1-6.7z', fill: '#E9822A' }, fl);
+  const t0 = T.diyaFirst + i * T.diyaStep;
+  lit.style.animation = `ignite .55s cubic-bezier(.2,.7,.2,1) ${t0}s both`;
+  fl.style.animation = `flicker ${1.3 + (i % 3) * 0.23}s ease-in-out ${t0 + .55}s infinite both`;
+  diyas.appendChild(svg);
+}
+
+// ---- logo --------------------------------------------------------------------------
+Object.assign($('logo').style, { top: px(L.logoY), left: px((L.w - L.logoW) / 2), width: px(L.logoW) });
+anim($('logo'), 'fadeUp', T.logo);
+
+// ---- toran: mango leaves + marigold swags ------------------------------------------------
+const toran = $('toran');
+const TW = L.w / L.toranScale;
+toran.setAttribute('width', L.w); toran.setAttribute('height', 300 * L.toranScale);
+toran.setAttribute('viewBox', `0 0 ${TW} 300`);
+toran.style.width = px(L.w); toran.style.height = px(300 * L.toranScale);
+toran.setAttribute('preserveAspectRatio', 'xMidYMin meet');
+const T0 = el('g', {}, toran);
+const cordY = 16;
+const marigold = (parent, x, y, r, alt) => {
+  const g = el('g', { transform: `translate(${x} ${y})` }, parent);
+  const [base, edge, core] = alt ? ['#E2A93B', '#B9821C', '#F3C766'] : ['#E9822A', '#B85E14', '#F5A54A'];
+  el('circle', { r, fill: base }, g);
+  el('circle', { r: r * .68, fill: 'none', stroke: edge, 'stroke-width': r * .16, 'stroke-dasharray': `${r * .17} ${r * .2}`, 'stroke-opacity': .8 }, g);
+  el('circle', { r: r * .32, fill: core, stroke: edge, 'stroke-width': r * .1, 'stroke-dasharray': `${r * .1} ${r * .12}` }, g);
+  el('circle', { r, fill: 'none', stroke: edge, 'stroke-width': r * .14, 'stroke-dasharray': `${r * .12} ${r * .16}`, 'stroke-opacity': .65 }, g);
+};
+// cord
+el('path', { d: `M0 ${cordY}H${TW}`, stroke: '#8a5a2b', 'stroke-width': 3 }, T0);
+// mango leaves along the cord
+for (let x = 14, i = 0; x < TW; x += 36, i++) {
+  const rot = (i % 2 ? -7 : 7) + (rand() - .5) * 6;
+  const len = 52 + rand() * 12;
+  const leaf = el('g', { transform: `translate(${x} ${cordY}) rotate(${rot})` }, T0);
+  el('path', { d: `M0 0C11 ${len * .22} 12 ${len * .7} 0 ${len}C-12 ${len * .7} -11 ${len * .22} 0 0Z`, fill: i % 2 ? '#7D8C70' : '#5E6E4F' }, leaf);
+  el('path', { d: `M0 2V${len - 6}`, stroke: '#A9B79C', 'stroke-width': 1.4, 'stroke-opacity': .7 }, leaf);
+}
+// swags
+const joints = [0, TW / 4, TW / 2, TW * 3 / 4, TW];
+for (let j = 0; j < 4; j++) {
+  const x0 = joints[j], x1 = joints[j + 1], sag = 92;
+  const pts = [];
+  for (let k = 0; k <= 400; k++) { const s = k / 400; pts.push([x0 + s * (x1 - x0), cordY + 4 + 4 * sag * s * (1 - s)]); }
+  let acc = 0, last = pts[0], n = 0;
+  marigold(T0, last[0], last[1], 14, 0);
+  for (const p of pts) {
+    acc += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p;
+    if (acc >= 25) { acc = 0; n++; marigold(T0, p[0], p[1], 14, n % 2); }
+  }
+}
+// hanging strands at the joints
+for (const x of joints.slice(1, 4)) {
+  const holder = el('g', { transform: `translate(${x} ${cordY})` }, T0);
+  const strand = el('g', {}, holder);  // CSS transform would override the translate attribute, so sway the inner group
+  strand.style.transformBox = 'fill-box';
+  strand.style.transformOrigin = '50% 0%';
+  const count = x === TW / 2 ? 4 : 6;
+  el('path', { d: `M0 0V${count * 25 + 18}`, stroke: '#8a5a2b', 'stroke-width': 2 }, strand);
+  for (let k = 0; k < count; k++) marigold(strand, 0, 22 + k * 25, 13, (k + 1) % 2);
+  el('path', { d: `M0 ${count * 25 + 12}c7 9 8 21 0 30c-8-9-7-21 0-30z`, fill: '#7D8C70' }, strand);
+  strand.style.animation = `sway ${3.2 + rand()}s ease-in-out ${T.toran[0] + T.toran[1]}s infinite both`;
+}
+anim(toran, 'drop', T.toran, 'ease-out');
+
+// ---- seeking for the renderer ---------------------------------------------------------
+window.TOTAL = TOTAL;
+window.seek = (ms) => {
+  for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms; }
+};
+window.ready = document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
+</script>
+</body>
+</html>

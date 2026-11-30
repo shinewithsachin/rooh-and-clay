@@ -1,0 +1,12 @@
+[project]
+name = "rooh-and-clay-api"
+version = "2.0.0"
+description = "Rooh & Clay e-commerce API (FastAPI + PostgreSQL)"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

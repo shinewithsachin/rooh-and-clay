@@ -1,0 +1,18 @@
+# Keep the image small and never ship secrets or local data.
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+frontend/dist
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/uploads
+backend/outbox
+backend/tests
+deploy/.env
+deploy/backups
+brand
+*.tgz
+*.zip

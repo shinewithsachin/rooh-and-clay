@@ -1,0 +1,86 @@
+# Rooh & Clay in production: database, app, HTTPS (Caddy) and daily backups.
+# Run from this folder:  docker compose up -d --build
+# Settings come from deploy/.env (create it with: bash make-env.sh roohandclay.in you@example.com)
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make-env.sh first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?run make-env.sh first}
+    volumes:
+      - db-data:/var/lib/postgresql
+      # First start only: creates the app's own non-superuser role and database.
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-rooh-and-clay.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rooh_and_clay"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Not published to the internet: only the app and the backup job can reach it.
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://rooh_app:${APP_DB_PASSWORD}@db:5432/rooh_and_clay
+    volumes:
+      - uploads:/app/backend/uploads
+      - outbox:/app/backend/outbox
+    depends_on:
+      db:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?run make-env.sh first}
+      ACME_EMAIL: ${ACME_EMAIL:?run make-env.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+  backup:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${APP_DB_PASSWORD}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - uploads:/uploads:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    # Every 24 hours: the database and all product and review photos, kept for KEEP_DAYS days.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        while true; do
+          stamp=$$(date +%Y-%m-%d_%H%M)
+          pg_dump -h db -U rooh_app -d rooh_and_clay --no-owner | gzip > /backups/db_$$stamp.sql.gz \
+            && tar -czf /backups/photos_$$stamp.tar.gz -C /uploads . \
+            && echo "backup $$stamp done" || echo "backup $$stamp FAILED"
+          find /backups -type f -mtime +$$KEEP_DAYS -delete
+          sleep 86400
+        done
+
+volumes:
+  db-data:
+  uploads:
+  outbox:
+  caddy-data:
+  caddy-config:

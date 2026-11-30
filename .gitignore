@@ -1,0 +1,22 @@
+node_modules/
+frontend/dist/
+backend/.env
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+backend/uploads/
+backend/outbox/
+rooh-and-clay-release.tgz
+catalog-export.zip
+
+# Rendered marketing media (large binaries); sources and captions stay in git
+marketing/**/*.mp4
+marketing/**/*.png
+
+# Local tooling
+.vercel/
+frontend/.vercel/
+.ruff_cache/
+.mypy_cache/
