@@ -20,14 +20,16 @@ COPY backend/requirements.txt ./
 RUN pip install -r requirements.txt
 COPY backend/ ./
 COPY --from=web /src/frontend/dist /app/frontend/dist
-# Run as an unprivileged user; uploads (photos) and outbox (unsent emails) live on volumes.
+# Run as an unprivileged user. Photos live in the database; outbox (unsent emails, only without
+# BREVO_API_KEY or SMTP) and uploads (legacy) are volumes in docker-compose.
 RUN useradd --system --uid 10001 --home-dir /app app \
     && mkdir -p uploads outbox \
     && chown -R app:app uploads outbox
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)" || exit 1
-# Apply database migrations, then serve. Only Caddy can reach this port, so trusting its
-# X-Forwarded-For header is safe and gives the rate limits each visitor's real IP address.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*' --no-server-header"]
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/api/health', timeout=4)" || exit 1
+# Apply database migrations, then serve. PORT is set by hosts like Render (8000 otherwise);
+# WEB_WORKERS defaults to 2 (use 1 on a 512 MB instance). The app is only reachable through a
+# proxy (Caddy, or Render's router), so trusting X-Forwarded-For gives rate limits each visitor's real IP.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*' --no-server-header"]

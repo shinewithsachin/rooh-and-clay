@@ -3,12 +3,12 @@
 import json
 import zipfile
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.db import SessionLocal
-from app.models import Product, StoreSetting
+from app.models import Media, Product, StoreSetting
 from scripts.catalog_transfer import export_catalog, import_catalog
-from test_api import _admin
+from test_api import _admin, _png
 
 
 async def test_export_has_the_catalogue_and_no_private_data(client, tmp_path):
@@ -56,3 +56,35 @@ async def test_import_updates_by_slug_and_is_safe_to_repeat(client, tmp_path):
     assert not (tmp_path.parent.parent / "evil.txt").exists()
     public = (await client().req("GET", "/products/launch-only-tray")).json()["product"]
     assert public["name"] == "Launch Tray" and public["discountPercent"] == 17
+
+
+async def test_photos_travel_with_the_catalogue(client, tmp_path):
+    a = await _admin(client)
+    url = (await a.http.post("/api/admin/uploads", files={"file": ("vase.png", _png(), "image/png")})).json()["url"]
+    name = url.rsplit("/", 1)[-1]
+    keys = [f"products/{name}", f"products/{name.replace('.webp', '-sm.webp')}"]
+    async with SessionLocal() as session:
+        tray = (await session.execute(select(Product).where(Product.slug == "chandrama-terrazzo-tray"))).scalar_one()
+        original = list(tray.images)
+        tray.images = [url, *original]
+        await session.commit()
+    try:
+        out = tmp_path / "with-photo.zip"
+        summary = await export_catalog(out)
+        assert not summary["missing"]
+        with zipfile.ZipFile(out) as z:
+            assert {f"uploads/{k}" for k in keys} <= set(z.namelist())
+
+        # A fresh database (the live server) has none of the photos until the import.
+        async with SessionLocal() as session:
+            await session.execute(delete(Media).where(Media.key.in_(keys)))
+            await session.commit()
+        assert (await client().http.get(url)).status_code == 404
+        assert (await import_catalog(out))["photos"] == 2
+        assert (await client().http.get(url)).status_code == 200
+        assert (await import_catalog(out))["photos"] == 0  # already there: safe to repeat
+    finally:
+        async with SessionLocal() as session:
+            tray = (await session.execute(select(Product).where(Product.slug == "chandrama-terrazzo-tray"))).scalar_one()
+            tray.images = original
+            await session.commit()

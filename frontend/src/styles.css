@@ -845,6 +845,8 @@ address { font-style: normal; line-height: 1.7; margin-bottom: 8px; }
 .wa-float { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; background: #1f8f55; color: #fff; font-weight: 700; font-size: 0.9rem; text-decoration: none; box-shadow: 0 10px 24px -8px rgb(31 143 85 / 0.6); transition: transform 0.2s var(--ease); }
 .wa-float:hover { transform: translateY(-2px); }
 .wa-float svg { width: 22px; height: 22px; }
+/* With the SupportOps chat bubble (56px, bottom-right), WhatsApp sits just above it. */
+.has-support-chat .wa-float { bottom: 88px; }
 
 /* ---------- Sign-in helpers ---------- */
 .field__link { justify-self: end; font-size: 0.84rem; color: var(--clay); font-weight: 600; margin-top: -6px; }
@@ -870,6 +872,7 @@ address { font-style: normal; line-height: 1.7; margin-bottom: 8px; }
 @media (max-width: 860px) {
   .wa-float { right: 14px; bottom: 14px; padding: 12px; }
   .wa-float span { display: none; }
+  .has-support-chat .wa-float { right: 20px; bottom: 88px; }
 }
 
 /* ---------- Storefront polish ---------- */

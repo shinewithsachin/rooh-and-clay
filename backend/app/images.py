@@ -1,18 +1,24 @@
-"""Photo processing (products and customer reviews): validate, normalise and re-encode every upload as WebP."""
+"""
+Photo processing (products and customer reviews): validate, normalise and re-encode every upload
+as WebP in two sizes, then store both in the database (table `media`). They are served at
+/uploads/<kind>/<name>.webp and /uploads/<kind>/<name>-sm.webp, so URLs look the same as when
+photos lived on disk, but they survive hosts without a persistent disk and are backed up with the data.
+"""
 
 import io
-import os
+import re
 import uuid
 import warnings
 from dataclasses import dataclass
-from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from fastapi import UploadFile
 
 from .config import settings
 from .errors import AppError, bad_request
+from .models import Media
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 FULL_SIZE = 1600  # longest edge for product pages
@@ -24,6 +30,9 @@ warnings.simplefilter("error", Image.DecompressionBombWarning)
 
 PRODUCTS_DIR = "products"
 REVIEWS_DIR = "reviews"
+KINDS = (PRODUCTS_DIR, REVIEWS_DIR)
+# A stored file name: 32 hex characters, "-sm" for the small size, always WebP.
+MEDIA_NAME = re.compile(r"[0-9a-f]{32}(-sm)?\.webp")
 
 
 @dataclass(frozen=True)
@@ -33,14 +42,25 @@ class SavedImage:
     height: int
 
 
-def upload_folder(kind: str) -> Path:
-    path = settings.upload_dir / kind
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+@dataclass(frozen=True)
+class ProcessedImage:
+    """Both encoded sizes of one upload, ready to store."""
+
+    kind: str
+    name: str
+    full: bytes
+    small: bytes
+    width: int
+    height: int
+
+    @property
+    def url(self) -> str:
+        return f"/uploads/{self.kind}/{self.name}.webp"
 
 
-def products_dir() -> Path:
-    return upload_folder(PRODUCTS_DIR)
+def media_key(kind: str, filename: str) -> str:
+    """The `media.key` for a file served at /uploads/<kind>/<filename>."""
+    return f"{kind}/{filename}"
 
 
 async def read_upload(file: UploadFile) -> bytes:
@@ -54,12 +74,6 @@ async def read_upload(file: UploadFile) -> bytes:
     return data
 
 
-def _write_atomic(path: Path, data: bytes) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
-
-
 def _encode(img: Image.Image, longest_edge: int) -> bytes:
     copy = img.copy()
     copy.thumbnail((longest_edge, longest_edge), Image.Resampling.LANCZOS)
@@ -68,10 +82,10 @@ def _encode(img: Image.Image, longest_edge: int) -> bytes:
     return out.getvalue()
 
 
-def process_upload(data: bytes, kind: str = PRODUCTS_DIR) -> SavedImage:
+def process_upload(data: bytes, kind: str = PRODUCTS_DIR) -> ProcessedImage:
     """
     Runs in a worker thread. Re-encoding (never storing the original bytes) means the
-    saved file is always a clean image: metadata such as phone GPS location is stripped
+    stored file is always a clean image: metadata such as phone GPS location is stripped
     and nothing but pixels can survive, so a disguised script or HTML file is neutralised.
     """
     try:
@@ -93,13 +107,20 @@ def process_upload(data: bytes, kind: str = PRODUCTS_DIR) -> SavedImage:
     if min(img.size) < 200:
         raise bad_request("Photo is too small. Use at least 200 × 200 pixels.")
 
-    name = uuid.uuid4().hex
-    folder = upload_folder(kind)
     full = _encode(img, FULL_SIZE)
     small = _encode(img, SMALL_SIZE)
-    _write_atomic(folder / f"{name}.webp", full)
-    _write_atomic(folder / f"{name}-sm.webp", small)
-
     with Image.open(io.BytesIO(full)) as saved:
         width, height = saved.size
-    return SavedImage(url=f"/uploads/{kind}/{name}.webp", width=width, height=height)
+    return ProcessedImage(kind=kind, name=uuid.uuid4().hex, full=full, small=small, width=width, height=height)
+
+
+async def store_image(session: AsyncSession, image: ProcessedImage) -> SavedImage:
+    """Saves both sizes and returns the public URL of the full-size photo."""
+    session.add_all(
+        [
+            Media(key=media_key(image.kind, f"{image.name}.webp"), data=image.full),
+            Media(key=media_key(image.kind, f"{image.name}-sm.webp"), data=image.small),
+        ]
+    )
+    await session.commit()
+    return SavedImage(url=image.url, width=image.width, height=image.height)

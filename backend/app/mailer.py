@@ -1,16 +1,20 @@
 """
 Outgoing email: password resets and order updates. Messages are sent after the response
-(FastAPI background tasks), so a slow mail server never slows a customer down. Without
-SMTP settings they are saved to backend/outbox/ as .eml files you can open in any mail app.
+(FastAPI background tasks), so a slow mail server never slows a customer down. With
+BREVO_API_KEY they go through Brevo's HTTPS API, with SMTP_HOST over SMTP, and with neither
+they are saved to backend/outbox/ as .eml files you can open in any mail app.
 """
 
+import json
 import logging
 import smtplib
 import ssl
 import time
+import urllib.error
+import urllib.request
 import uuid
 from email.message import EmailMessage
-from email.utils import make_msgid
+from email.utils import make_msgid, parseaddr
 from html import escape
 
 from starlette.concurrency import run_in_threadpool
@@ -54,9 +58,38 @@ def _deliver(msg: EmailMessage) -> None:
         server.send_message(msg)
 
 
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+
+
+def _send_brevo(to: str, subject: str, text: str, html: str) -> None:
+    """Brevo's transactional email API: plain HTTPS, so it works where SMTP ports are blocked."""
+    name, address = parseaddr(settings.mail_from)
+    payload = {
+        "sender": {"name": name or "Rooh & Clay", "email": address},
+        "to": [{"email": to}],
+        "subject": subject,
+        "htmlContent": html,
+        "textContent": text,
+    }
+    request = urllib.request.Request(
+        BREVO_URL,
+        data=json.dumps(payload).encode(),
+        method="POST",
+        headers={"api-key": settings.brevo_api_key, "accept": "application/json", "content-type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            response.read()
+    except urllib.error.HTTPError as exc:  # keep Brevo's reason (e.g. an unverified sender) in the log
+        raise RuntimeError(f"Brevo refused the email: HTTP {exc.code} {exc.read()[:300]!r}") from None
+
+
 async def send_email(to: str, subject: str, text: str, html: str) -> None:
     try:
-        await run_in_threadpool(_deliver, _build(to, subject, text, html))
+        if settings.brevo_api_key:
+            await run_in_threadpool(_send_brevo, to, subject, text, html)
+        else:
+            await run_in_threadpool(_deliver, _build(to, subject, text, html))
     except Exception:  # an email failure must never break the order or sign-in that triggered it
         log.warning("Could not send the email %r to %s", subject, to, exc_info=True)
 
