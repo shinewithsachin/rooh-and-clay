@@ -1,15 +1,13 @@
 """Verified-buyer reviews: who may review, how a review looks in public, and photo housekeeping."""
 
 import re
-import time
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
-from .config import settings
-from .images import REVIEWS_DIR
-from .models import Order, OrderItem, Review
+from .images import REVIEWS_DIR, media_key
+from .models import Media, Order, OrderItem, Review
 from .serializers import epoch_ms
 
 REVIEW_PHOTO = re.compile(r"/uploads/reviews/([0-9a-f]{32})\.webp")
@@ -74,34 +72,38 @@ async def has_delivered_order(session: AsyncSession, user_id: int) -> bool:
     return found.first() is not None
 
 
-def review_photo_exists(url: str) -> bool:
-    match = REVIEW_PHOTO.fullmatch(url)
-    return bool(match) and (settings.upload_dir / REVIEWS_DIR / f"{match.group(1)}.webp").is_file()
-
-
-def _delete_unused(keep: set[str]) -> int:
-    folder = settings.upload_dir / REVIEWS_DIR
-    if not folder.is_dir():
-        return 0
-    cutoff = time.time() - UNUSED_PHOTO_GRACE_SECONDS
-    removed = 0
-    for path in folder.glob("*.webp"):
-        if path.stem.removesuffix("-sm") in keep:
-            continue
-        try:
-            if path.stat().st_mtime < cutoff:
-                path.unlink()
-                removed += not path.stem.endswith("-sm")
-        except FileNotFoundError:
-            pass
-    return removed
+async def review_photos_exist(session: AsyncSession, urls: list[str]) -> bool:
+    """True when every URL is a review photo that was uploaded (and not yet cleaned up)."""
+    keys = set()
+    for url in urls:
+        match = REVIEW_PHOTO.fullmatch(url)
+        if not match:
+            return False
+        keys.add(media_key(REVIEWS_DIR, f"{match.group(1)}.webp"))
+    if not keys:
+        return True
+    found = (await session.execute(select(func.count()).select_from(Media).where(Media.key.in_(keys)))).scalar_one()
+    return found == len(keys)
 
 
 async def purge_unused_review_photos(session: AsyncSession) -> int:
     """
     Deletes review photos that no review uses: uploaded but never submitted, removed while
     editing, or left by a deleted review. Recent uploads are kept so a review in progress is safe.
+    Returns how many photos were removed (each has a full and a small size).
     """
     in_use = (await session.execute(select(Review.images).where(func.jsonb_array_length(Review.images) > 0))).scalars()
     keep = {m.group(1) for images in in_use for url in images if (m := REVIEW_PHOTO.fullmatch(url))}
-    return await run_in_threadpool(_delete_unused, keep)
+    cutoff = datetime.now(UTC) - timedelta(seconds=UNUSED_PHOTO_GRACE_SECONDS)
+    old = (
+        await session.execute(
+            select(Media.key).where(Media.key.startswith(f"{REVIEWS_DIR}/"), Media.created_at < cutoff)
+        )
+    ).scalars()
+    # Keys look like "reviews/<32 hex>.webp" or "reviews/<32 hex>-sm.webp".
+    stale = [key for key in old if key.removeprefix(f"{REVIEWS_DIR}/")[:32] not in keep]
+    if not stale:
+        return 0
+    await session.execute(delete(Media).where(Media.key.in_(stale)))
+    await session.commit()
+    return sum(1 for key in stale if not key.endswith("-sm.webp"))

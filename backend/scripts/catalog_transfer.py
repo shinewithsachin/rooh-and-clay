@@ -3,6 +3,7 @@ Moves the shop's catalogue from this computer to the live server, without any te
 
   On your computer:  .venv\\Scripts\\python scripts\\catalog_transfer.py export catalog-export.zip
   On the server:     docker compose exec app python scripts/catalog_transfer.py import /tmp/catalog-export.zip
+  Into a hosted DB:  set DATABASE_URL to it for this one command, then run the import from your computer
 
 Carries: collections, products (prices, MRP, stock, photos), coupons and the Studio settings (invoice details,
 customer care, payments and shipping, storefront). Never carries customers, orders, reviews or passwords.
@@ -22,11 +23,10 @@ from sqlalchemy.dialects.postgresql import insert
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import settings  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
-from app.images import PRODUCTS_DIR  # noqa: E402
+from app.images import PRODUCTS_DIR, media_key  # noqa: E402
 from app.inventory import record  # noqa: E402
-from app.models import Category, Coupon, Product, StockMovement, StoreSetting  # noqa: E402
+from app.models import Category, Coupon, Media, Product, StockMovement, StoreSetting  # noqa: E402
 
 FORMAT = 1
 CATEGORY_FIELDS = ("slug", "name", "subtitle", "tagline", "description", "sort")
@@ -64,21 +64,23 @@ async def export_catalog(out: Path) -> dict:
         "settings": {s.key: s.value for s in store},
     }
 
-    folder = settings.upload_dir / PRODUCTS_DIR
-    photos, missing, external = set(), [], []
+    wanted, external = {}, []  # media key -> product name
     for p in products:
         for url in p.images:
             if m := UPLOADED.fullmatch(url):
                 for name in (f"{m.group(1)}.webp", f"{m.group(1)}-sm.webp"):
-                    (photos.add(name) if (folder / name).is_file() else missing.append(f"{p.name}: {name}"))
+                    wanted[media_key(PRODUCTS_DIR, name)] = p.name
             else:
                 external.append(f"{p.name}: {url}")
+    async with SessionLocal() as session:
+        photos = dict((await session.execute(select(Media.key, Media.data).where(Media.key.in_(wanted)))).all())
+    missing = [f"{product}: {key.rsplit('/', 1)[-1]}" for key, product in wanted.items() if key not in photos]
 
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("catalog.json", json.dumps(data, ensure_ascii=False, indent=1))
-        for name in sorted(photos):
-            z.write(folder / name, f"uploads/products/{name}")
+        for key in sorted(photos):
+            z.writestr(f"uploads/{key}", photos[key])
     return {"products": len(products), "coupons": len(coupons), "settings": sorted(data["settings"]),
             "photos": len(photos), "missing": missing, "external": external}
 
@@ -88,18 +90,15 @@ async def import_catalog(path: Path) -> dict:
         data = json.loads(z.read("catalog.json"))
         if data.get("format") != FORMAT:
             raise SystemExit("This export was made by a different version of the shop. Export it again.")
-        folder = settings.upload_dir / PRODUCTS_DIR
-        folder.mkdir(parents=True, exist_ok=True)
-        copied = 0
-        for member in z.namelist():
-            if PHOTO_MEMBER.fullmatch(member):
-                target = folder / member.rsplit("/", 1)[-1]
-                if not target.exists():
-                    target.write_bytes(z.read(member))
-                    copied += 1
+        photos = {member.removeprefix("uploads/"): z.read(member) for member in z.namelist() if PHOTO_MEMBER.fullmatch(member)}
 
     now = datetime.now(UTC)
     async with SessionLocal() as session:
+        copied = 0
+        for key, blob in photos.items():  # names are random and never reused, so an existing one is the same photo
+            result = await session.execute(insert(Media).values(key=key, data=blob).on_conflict_do_nothing(index_elements=[Media.key]))
+            copied += result.rowcount or 0
+
         stmt = insert(Category).values(data["categories"])
         await session.execute(stmt.on_conflict_do_update(
             index_elements=[Category.slug], set_={f: stmt.excluded[f] for f in CATEGORY_FIELDS if f != "slug"},

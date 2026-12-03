@@ -248,8 +248,8 @@ async def _admin(client):
 
 
 async def test_photo_upload_is_reencoded_and_served(client):
-    import os
-    from pathlib import Path
+    from app.db import SessionLocal
+    from app.models import Media
 
     a = await _admin(client)
     r = await a.http.post("/api/admin/uploads", files={"file": ("vase.png", _png(), "image/png")})
@@ -258,14 +258,20 @@ async def test_photo_upload_is_reencoded_and_served(client):
     assert url.startswith("/uploads/products/") and url.endswith(".webp")
     assert r.json()["width"] == 800
 
-    folder = Path(os.environ["UPLOAD_DIR"]) / "products"
+    # Both sizes are stored in the database (hosts like Render free have no persistent disk).
     name = url.rsplit("/", 1)[-1]
-    assert (folder / name).read_bytes()[8:12] == b"WEBP"
-    assert (folder / name.replace(".webp", "-sm.webp")).exists()
+    async with SessionLocal() as session:
+        full = await session.get(Media, f"products/{name}")
+        small = await session.get(Media, f"products/{name.replace('.webp', '-sm.webp')}")
+    assert full is not None and full.data[8:12] == b"WEBP" and small is not None
 
     served = await a.http.get(url)
     assert served.status_code == 200 and served.headers["content-type"] == "image/webp"
     assert "immutable" in served.headers["cache-control"]
+    assert served.headers["cdn-cache-control"] == served.headers["cache-control"]  # lets Vercel's CDN keep it
+    assert (await a.http.get(url.replace(".webp", "-sm.webp"))).status_code == 200
+    for bad in ("/uploads/products/" + "0" * 32 + ".webp", "/uploads/products/vase.html", "/uploads/secrets/" + "a" * 32 + ".webp"):
+        assert (await a.http.get(bad)).status_code == 404
 
     # Attach it (plus an external link) to a product and read it back from the public API.
     created = await a.req("POST", "/admin/products", {

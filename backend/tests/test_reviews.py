@@ -2,12 +2,13 @@
 
 import io
 import os
-import time
-from pathlib import Path
+from datetime import UTC, datetime, timedelta
 
 from PIL import Image
+from sqlalchemy import update
 
 from app.db import SessionLocal
+from app.models import Media
 from app.reviews import purge_unused_review_photos
 from test_api import SHIPPING, _admin, _png, register
 from test_fulfilment import set_stock
@@ -180,23 +181,28 @@ async def test_deleted_reviews_and_unused_photos_are_cleaned_up(client):
     unused = (await _upload(c)).json()["url"]
     review = (await c.req("PUT", f"/reviews/mine/{SLUG}", {"rating": 5, "images": [kept]})).json()["review"]
 
-    folder = Path(os.environ["UPLOAD_DIR"]) / "reviews"
-    files = {u: folder / u.rsplit("/", 1)[-1] for u in (kept, unused)}
-    old = time.time() - 2 * 24 * 3600
-    for path in files.values():
-        for f in (path, path.with_name(path.stem + "-sm.webp")):
-            os.utime(f, (old, old))
+    def sizes(url: str) -> list[str]:  # the media keys of a photo's full and small sizes
+        stem = url.rsplit("/", 1)[-1].removesuffix(".webp")
+        return [f"reviews/{stem}.webp", f"reviews/{stem}-sm.webp"]
 
+    async def stored(url: str) -> list[bool]:
+        async with SessionLocal() as session:
+            return [await session.get(Media, key) is not None for key in sizes(url)]
+
+    # Make both uploads older than the one-day grace period.
     async with SessionLocal() as session:
+        old = datetime.now(UTC) - timedelta(days=2)
+        await session.execute(update(Media).where(Media.key.in_(sizes(kept) + sizes(unused))).values(created_at=old))
+        await session.commit()
         assert await purge_unused_review_photos(session) >= 1
-    assert files[kept].exists() and not files[unused].exists()
-    assert not files[unused].with_name(files[unused].stem + "-sm.webp").exists()
+    assert await stored(kept) == [True, True] and await stored(unused) == [False, False]
+    assert (await client().http.get(unused)).status_code == 404
 
     assert (await c.req("DELETE", f"/reviews/mine/{SLUG}")).status_code == 204
     assert all(r["id"] != review["id"] for r in (await _public(client()))["reviews"])
     async with SessionLocal() as session:
         await purge_unused_review_photos(session)
-    assert not files[kept].exists()  # no review uses it any more
+    assert await stored(kept) == [False, False]  # no review uses it any more
 
 
 async def test_support_settings_feed_the_public_store_info(client):

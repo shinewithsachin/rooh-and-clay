@@ -1,0 +1,137 @@
+name: Deploy
+
+# After CI passes on main: publish the API image to GHCR, roll it out on Render, then build the
+# storefront and deploy it to Vercel (which proxies /api and /uploads to Render, see frontend/vercel.json).
+# Each deploy step is skipped until its secret is configured (see deploy/RENDER-VERCEL.md).
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push API image
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.ref.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - id: ref
+        run: |
+          repo="$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          sha="${{ github.event.workflow_run.head_sha || github.sha }}"
+          echo "image=ghcr.io/${repo}:sha-${sha::12}" >> "$GITHUB_OUTPUT"
+          echo "latest=ghcr.io/${repo}:latest" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.ref.outputs.image }}
+            ${{ steps.ref.outputs.latest }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  backend:
+    name: Deploy API (Render)
+    needs: image
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+    steps:
+      - name: Trigger Render deploy of this exact image
+        if: env.RENDER_DEPLOY_HOOK_URL != ''
+        run: |
+          image_param=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1], safe=''))" "${{ needs.image.outputs.image }}")
+          curl -fsS -X POST "${RENDER_DEPLOY_HOOK_URL}&imgURL=${image_param}"
+      - name: Smoke test /api/health
+        if: env.BACKEND_URL != ''
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${BACKEND_URL}/api/health"; then echo; echo "API healthy"; exit 0; fi
+            echo "waiting for API ($i/30)"; sleep 10
+          done
+          echo "API did not become healthy"; exit 1
+
+  frontend:
+    name: Deploy storefront (Vercel)
+    needs: backend
+    runs-on: ubuntu-latest
+    environment: production
+    # Runs from the repo root on purpose: the Vercel project's Root Directory is `frontend`,
+    # and the CLI resolves it relative to the current folder (frontend/frontend otherwise).
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      BACKEND_URL: ${{ vars.BACKEND_URL }}
+      # Build-time settings come from repo variables, not `vercel pull`: Vercel's sensitive env vars
+      # (the default for new ones) come back empty from a pull.
+      SITE_URL: ${{ vars.SITE_URL }}
+      VITE_SUPPORTOPS_URL: ${{ vars.SUPPORTOPS_URL }}
+      VITE_SUPPORTOPS_WIDGET_KEY: ${{ vars.SUPPORTOPS_WIDGET_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.VERCEL_TOKEN != ''
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v7
+        if: env.VERCEL_TOKEN != ''
+        with:
+          node-version: 22
+      - name: Check the proxy points at this API
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          test -n "$BACKEND_URL" || { echo "::error::Set the BACKEND_URL repository variable"; exit 1; }
+          test -n "$SITE_URL" || { echo "::error::Set the SITE_URL repository variable"; exit 1; }
+          proxied="$(jq -r '.rewrites[] | select(.source == "/api/:path*") | .destination' frontend/vercel.json)"
+          if [ "$proxied" != "${BACKEND_URL}/api/:path*" ]; then
+            echo "::error::frontend/vercel.json sends /api to $proxied, but BACKEND_URL is $BACKEND_URL. Update vercel.json."
+            exit 1
+          fi
+      - name: Build and deploy
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          npx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          # Replace whatever the pull wrote with this run's build settings.
+          env_file=.vercel/.env.production.local
+          touch "$env_file"
+          for name in SITE_URL VITE_SUPPORTOPS_URL VITE_SUPPORTOPS_WIDGET_KEY; do
+            sed -i "/^${name}=/d" "$env_file"
+            if [ -n "${!name}" ]; then echo "${name}=\"${!name}\"" >> "$env_file"; fi
+          done
+          npx vercel@latest build --prod --token="$VERCEL_TOKEN"
+          # Link previews need the absolute image URL; refuse to ship a build without it.
+          grep -qF "content=\"${SITE_URL}/brand/" .vercel/output/static/index.html \
+            || { echo "::error::index.html has no absolute ${SITE_URL}/brand/ URL; refusing to deploy"; exit 1; }
+          npx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      - name: Smoke test the storefront's API proxy
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          for i in $(seq 1 18); do
+            if curl -fsS "${SITE_URL}/api/health"; then echo; echo "Storefront reaches the API"; exit 0; fi
+            echo "waiting for ${SITE_URL}/api/health ($i/18)"; sleep 10
+          done
+          echo "::error::${SITE_URL}/api/health failed: check the rewrites in frontend/vercel.json"; exit 1

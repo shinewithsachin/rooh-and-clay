@@ -255,7 +255,9 @@ Edit `backend/app/models.py`, then:
 
 ## Putting it online
 
-Follow **[deploy/DEPLOY.md](deploy/DEPLOY.md)**, a step-by-step guide for roohandclay.in on one server in India: Oracle Cloud's Always Free ARM server in Mumbai (₹0), or AWS Lightsail Mumbai (about $7 a month) as the paid alternative. It covers Docker, automatic HTTPS (Caddy), daily backups and Brevo email. `backend/scripts/catalog_transfer.py` moves your products, photos, coupons and Studio settings from this computer to the server without test orders or accounts.
+**Managed free tiers (current):** [deploy/RENDER-VERCEL.md](deploy/RENDER-VERCEL.md). The storefront is on Vercel's CDN, the API on Render, the database (including photos) on Neon and email on Brevo, with GitHub Actions running CI and deploys.
+
+**One server:** follow **[deploy/DEPLOY.md](deploy/DEPLOY.md)**, a step-by-step guide for roohandclay.in on one server in India: Oracle Cloud's Always Free ARM server in Mumbai (₹0), or AWS Lightsail Mumbai (about $7 a month) as the paid alternative. It covers Docker, automatic HTTPS (Caddy), daily backups and Brevo email. `backend/scripts/catalog_transfer.py` moves your products, photos, coupons and Studio settings from this computer to the server without test orders or accounts.
 
 ## Before going live
 

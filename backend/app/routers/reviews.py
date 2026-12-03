@@ -10,10 +10,10 @@ from starlette.concurrency import run_in_threadpool
 from ..cache import catalog_cache
 from ..deps import AdminUser, CurrentUser, Session, require_admin
 from ..errors import AppError, conflict, field_error, not_found, rate_limited
-from ..images import REVIEWS_DIR, process_upload, read_upload
+from ..images import REVIEWS_DIR, process_upload, read_upload, store_image
 from ..models import Order, OrderItem, Product, Review, User
 from ..ratelimit import FixedWindowLimiter
-from ..reviews import delivered_order_for, has_delivered_order, review_out, review_photo_exists
+from ..reviews import delivered_order_for, has_delivered_order, review_out, review_photos_exist
 from ..schemas import ReviewIn, ReviewModerationIn
 from .catalog import PUBLIC_CACHE
 
@@ -206,7 +206,7 @@ async def save_my_review(slug: Slug, body: ReviewIn, user: CurrentUser, session:
     order = await delivered_order_for(session, user.id, product.id)
     if review is None and order is None:
         raise not_eligible()
-    if not all(review_photo_exists(url) for url in body.images):
+    if not await review_photos_exist(session, body.images):
         raise field_error("images", "One of your photos didn't finish uploading. Remove it and add it again.")
 
     now = datetime.now(UTC)
@@ -242,7 +242,8 @@ async def upload_review_photo(file: UploadFile, user: CurrentUser, session: Sess
     # Only customers with a delivered order can upload, so the shop can't be used as free image hosting.
     if not await has_delivered_order(session, user.id):
         raise not_eligible()
-    saved = await run_in_threadpool(process_upload, await read_upload(file), REVIEWS_DIR)
+    processed = await run_in_threadpool(process_upload, await read_upload(file), REVIEWS_DIR)
+    saved = await store_image(session, processed)
     return {"url": saved.url, "width": saved.width, "height": saved.height}
 
 

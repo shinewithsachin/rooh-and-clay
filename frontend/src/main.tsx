@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './context/ToastContext';
 import Home from './pages/Home';
+import { loadSupportChat } from './supportChat';
 import './styles.css';
 
 // Everything beyond the home page is split into its own chunk and loaded on demand.
@@ -27,6 +28,8 @@ const ForgotPassword = lazy(() => import('./pages/PasswordReset').then((m) => ({
 const ResetPassword = lazy(() => import('./pages/PasswordReset').then((m) => ({ default: m.ResetPassword })));
 const PrivacyPolicy = lazy(() => import('./pages/Policies').then((m) => ({ default: m.PrivacyPolicy })));
 const RefundPolicy = lazy(() => import('./pages/Policies').then((m) => ({ default: m.RefundPolicy })));
+
+loadSupportChat();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

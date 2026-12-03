@@ -17,7 +17,8 @@ from .config import settings
 from .db import SessionLocal, engine
 from .errors import AppError
 from .middleware import SecurityMiddleware
-from .images import REVIEWS_DIR, products_dir, upload_folder
+from .images import KINDS, MEDIA_NAME, media_key
+from .models import Media
 from .pincodes import directory_size
 from .reviews import purge_unused_review_photos
 from .routers import admin, auth, catalog, coupons, orders, pincodes, reviews, uploads
@@ -117,10 +118,20 @@ def create_app() -> FastAPI:
     async def api_not_found(rest: str) -> JSONResponse:
         return _error(404, "NOT_FOUND", "Route not found")
 
-    # Uploaded photos have random, never-reused names, so they can be cached forever.
-    products_dir()
-    upload_folder(REVIEWS_DIR)
-    app.mount("/uploads", ImmutableStaticFiles(directory=settings.upload_dir), name="uploads")
+    # Uploaded photos live in the database. Their names are random and never reused, so browsers
+    # and the CDN in front of the API (Vercel, via CDN-Cache-Control) can keep them for a year.
+    @app.get("/uploads/{kind}/{filename}", include_in_schema=False)
+    async def uploaded_photo(kind: str, filename: str) -> Response:
+        if kind not in KINDS or not MEDIA_NAME.fullmatch(filename):
+            return Response(status_code=404, headers={"Cache-Control": "no-store"})
+        async with SessionLocal() as session:
+            media = await session.get(Media, media_key(kind, filename))
+        if media is None:
+            return Response(status_code=404, headers={"Cache-Control": "no-store"})
+        forever = "public, max-age=31536000, immutable"
+        return Response(
+            media.data, media_type=media.content_type, headers={"Cache-Control": forever, "CDN-Cache-Control": forever}
+        )
 
     @app.get("/robots.txt", include_in_schema=False)
     async def robots() -> Response:

@@ -43,8 +43,10 @@ class Settings(BaseSettings):
     # Public address of the shop, used in emails, the sitemap and link previews.
     site_url: str = "http://localhost:5173"
 
-    # Outgoing email (for example Brevo: smtp-relay.brevo.com, port 587). Until SMTP_HOST is set,
-    # emails are written to backend/outbox/ instead of being sent, so every flow can be tried locally.
+    # Outgoing email. BREVO_API_KEY sends through Brevo's HTTPS API (works on hosts that block SMTP
+    # ports, such as Render free); otherwise SMTP_HOST (for example smtp-relay.brevo.com, port 587).
+    # With neither, emails are written to backend/outbox/ so every flow can be tried locally.
+    brevo_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -71,7 +73,7 @@ class Settings(BaseSettings):
 
     @property
     def email_enabled(self) -> bool:
-        return bool(self.smtp_host)
+        return bool(self.brevo_api_key or self.smtp_host)
 
     @property
     def docs_enabled(self) -> bool:
