@@ -27,10 +27,8 @@ The other option to [DEPLOY.md](DEPLOY.md) (one Oracle VM with Docker Compose). 
 
 ## 3. Render
 
-1. GitHub -> Settings -> Developer settings -> **Personal access tokens (classic)** -> scope **read:packages** only. The repo is private, so its image is private.
-2. Render -> **Settings** -> **Registry credentials** -> add: registry GitHub, username, that token.
-3. **New** -> **Web Service** -> **Existing image** `ghcr.io/<you>/rooh-and-clay:latest` with that credential, name `rooh-and-clay-api`, region **Singapore**, instance **Free**.
-4. Environment:
+1. **New** -> **Web Service** -> **Existing image** `ghcr.io/<you>/rooh-and-clay:latest`, name `rooh-and-clay-api`, region **Singapore**, instance **Free**. The repo is public, so its image is public and Render needs no registry credentials. (For a private repo: GitHub -> Developer settings -> Personal access token (classic) with **read:packages** only, added under Render -> Settings -> **Registry credentials**.)
+2. Environment:
 
    | Key | Value |
    |---|---|
@@ -44,8 +42,8 @@ The other option to [DEPLOY.md](DEPLOY.md) (one Oracle VM with Docker Compose). 
    | `BREVO_API_KEY` / `MAIL_FROM` | your key / `Rooh & Clay <hello@roohandclay.in>` |
 
    Render sets `PORT`; the image reads it.
-5. Health check path: `/api/health`. Settings -> **Deploy Hook**: copy the URL.
-6. If Render's address isn't exactly `https://rooh-and-clay-api.onrender.com`, change the four rewrites in `frontend/vercel.json` to match.
+3. Health check path: `/api/health`. Settings -> **Deploy Hook**: copy the URL.
+4. If Render's address isn't exactly `https://rooh-and-clay-api.onrender.com`, change the four rewrites in `frontend/vercel.json` to match.
 
 ## 4. First data (from your computer)
 
