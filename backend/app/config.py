@@ -55,7 +55,6 @@ class Settings(BaseSettings):
     outbox_dir: Path = BACKEND_DIR / "outbox"
 
     frontend_dist: Path = BACKEND_DIR.parent / "frontend" / "dist"
-    upload_dir: Path = BACKEND_DIR / "uploads"
     max_upload_mb: int = 10
     max_json_kb: int = 64
 
