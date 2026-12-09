@@ -26,9 +26,9 @@ os.environ["ADMIN_PASSWORD"] = "AdminPass123"
 os.environ["FRONTEND_DIST"] = str(Path(__file__).parent / "no-frontend")
 import tempfile  # noqa: E402
 
-os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="rooh-uploads-")
-# Emails are saved here instead of being sent (no SMTP_HOST in tests).
+# Emails are saved here instead of being sent (no Brevo key or SMTP host in tests).
 os.environ["OUTBOX_DIR"] = tempfile.mkdtemp(prefix="rooh-outbox-")
+os.environ["BREVO_API_KEY"] = ""
 os.environ["SMTP_HOST"] = ""
 os.environ["SITE_URL"] = "https://shop.example"
 

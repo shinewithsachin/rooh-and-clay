@@ -20,11 +20,11 @@ COPY backend/requirements.txt ./
 RUN pip install -r requirements.txt
 COPY backend/ ./
 COPY --from=web /src/frontend/dist /app/frontend/dist
-# Run as an unprivileged user. Photos live in the database; outbox (unsent emails, only without
-# BREVO_API_KEY or SMTP) and uploads (legacy) are volumes in docker-compose.
+# Run as an unprivileged user. Photos live in the database; outbox (emails saved when neither
+# BREVO_API_KEY nor SMTP is set) is a volume in docker-compose.
 RUN useradd --system --uid 10001 --home-dir /app app \
-    && mkdir -p uploads outbox \
-    && chown -R app:app uploads outbox
+    && mkdir -p outbox \
+    && chown -R app:app outbox
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

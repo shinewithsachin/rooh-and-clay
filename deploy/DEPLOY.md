@@ -4,7 +4,7 @@ About 1 to 2 hours the first time. Each step says where to type: **PowerShell** 
 
 **What you get:**
 - one server in India running the shop, the database and HTTPS (the padlock);
-- daily backups of the database and photos;
+- daily backups of the database, which also holds the photos;
 - automatic security updates.
 
 **Cost:** **₹0 a month** on Oracle Cloud's Always Free plan (2 CPUs, 12 GB memory, 100 GB disk). Prefer a paid server with support? See [Paid alternative: AWS Lightsail](#paid-alternative-aws-lightsail-about-7-a-month) (about $7 a month); everything after step 1 is the same.
@@ -217,7 +217,7 @@ The update leaves your passwords (`deploy/.env`), database, photos and backups a
 
 ## Backups
 
-- **Daily, automatic:** saved in `~/rooh-and-clay/deploy/backups/` and kept for 14 days. `db_…sql.gz` is the database; `photos_…tar.gz` is the uploaded photos.
+- **Daily, automatic:** saved in `~/rooh-and-clay/deploy/backups/` and kept for 14 days. Each `db_…sql.gz` file is the whole database, including every product and review photo.
 - **Keep a copy off the server** about once a week. With `$key` and `$ip` set as in step 4, run this in **PowerShell**:
 
   ```powershell
@@ -235,7 +235,7 @@ gunzip -c backups/db_DATE.sql.gz | docker compose exec -T db psql -U rooh_app -d
 docker compose start app
 ```
 
-**Moving to another server** (for example from Oracle to Lightsail): set up the new server with steps 1 to 5, copy the latest `db_…` and `photos_…` files across, restore the database as above, and unpack the photos into the `uploads` volume. Then point the domain's `A` records at the new IP.
+**Moving to another server** (for example from Oracle to Lightsail): set up the new server with steps 1 to 5, copy the latest `db_…` file across and restore the database as above (the photos come with it). Then point the domain's `A` records at the new IP.
 
 ## If something goes wrong
 

@@ -28,7 +28,7 @@ Rooh & Clay is a direct-to-customer e-commerce platform for an Indian handmade-g
 
 ## Contents
 
-[Features](#features) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Run locally](#run-locally) · [Testing](#testing) · [Deployment](#deployment) · [Security](#security) · [Performance](#performance) · [Data model](#data-model) · [Project layout](#project-layout) · [Roadmap](#roadmap) · [Documentation](#documentation)
+[Features](#features) · [Architecture](#architecture) · [Tech stack](#tech-stack) · [Run locally](#run-locally) · [Testing](#testing) · [Deployment](#deployment) · [Security](#security) · [Performance](#performance) · [Data model](#data-model) · [Project layout](#project-layout) · [Roadmap](#roadmap) · [Documentation](#documentation) · [License](#license)
 
 ## Features
 
@@ -314,3 +314,7 @@ docs/                    Studio guide
 | [deploy/DEPLOY.md](deploy/DEPLOY.md) | Self-hosting on one server |
 | [backend/brand/README.md](backend/brand/README.md) | The logo kit and how to use it |
 | [backend/app/data/PINCODES-SOURCE.md](backend/app/data/PINCODES-SOURCE.md) | Source and licence of the PIN code data |
+
+## License
+
+Copyright © 2026 Sachin Kumar (Rooh & Clay). All rights reserved. The source is public to read, not to reuse: running, copying or redistributing it, and using the brand, logo or photos, need written permission. Bundled fonts and the PIN code data keep their own open licences. See [LICENSE](LICENSE).
